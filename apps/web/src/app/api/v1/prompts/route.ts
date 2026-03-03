@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { authenticateApiKey } from "@/lib/apiAuth";
 import { corsHeaders, corsResponse, jsonCors } from "@/lib/cors";
 import { getLimits } from "@/lib/tier";
