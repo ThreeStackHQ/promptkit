@@ -28,7 +28,7 @@ const envSchema = z.object({
     .string()
     .min(16, "DIGEST_SECRET must be at least 16 chars")
     .refine((v) => v !== "digest-secret-placeholder", "DIGEST_SECRET must not be a placeholder"),
-  CRON_SECRET: z.string().optional().default(""),
+  CRON_SECRET: z.string().min(1), // SEC-007: required — no unauthenticated cron access
 });
 
 export const env = envSchema.parse(process.env);

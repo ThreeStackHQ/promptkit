@@ -20,13 +20,23 @@ export async function GET() {
     return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
   }
 
+  // SEC-011: only expose the plain API key once (first visit after account creation).
+  // After apiKeyRevealedAt is stamped, subsequent requests return null for apiKeyPlain.
+  const plainKey = session.user.apiKeyPlain ?? null;
+  if (plainKey && !ws.apiKeyRevealedAt) {
+    await db
+      .update(workspaces)
+      .set({ apiKeyRevealedAt: new Date() })
+      .where(eq(workspaces.id, ws.id));
+  }
+
   return NextResponse.json({
     id: ws.id,
     name: ws.name,
     plan: ws.plan,
     callsThisMonth: ws.callsThisMonth,
     apiKeyDisplay: `sk_...${ws.apiKey.slice(-4)}`,
-    // Return plaintext key from session if available (only on first creation)
-    apiKeyPlain: session.user.apiKeyPlain ?? undefined,
+    // Only return on first reveal (within token TTL window); null on subsequent calls
+    apiKeyPlain: !ws.apiKeyRevealedAt ? (plainKey ?? null) : null,
   });
 }

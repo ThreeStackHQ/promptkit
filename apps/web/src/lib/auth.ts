@@ -69,7 +69,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             token["workspaceId"] = newWs.id;
             token["plan"] = "free";
             token["apiKeyDisplay"] = `sk_...${hashedKey.slice(-4)}`;
+            // SEC-011: store plain key in token with a 10-min TTL.
+            // After expiry it is cleared on the next JWT refresh, limiting exposure window.
             token["apiKeyPlain"] = plainKey;
+            token["apiKeyPlainExpiresAt"] = Date.now() + 10 * 60 * 1000;
+          }
+
+          // SEC-011: clear plain key from JWT after its TTL window
+          if (
+            token["apiKeyPlainExpiresAt"] &&
+            Date.now() > (token["apiKeyPlainExpiresAt"] as number)
+          ) {
+            delete token["apiKeyPlain"];
+            delete token["apiKeyPlainExpiresAt"];
           }
         } catch (err) {
           console.error("[auth] workspace init error:", err);

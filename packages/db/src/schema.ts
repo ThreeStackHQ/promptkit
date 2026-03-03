@@ -47,6 +47,7 @@ export const workspaces = pgTable("workspaces", {
   callsThisMonth: integer("calls_this_month").notNull().default(0),
   callsResetAt: timestamp("calls_reset_at").notNull().defaultNow(),
   digestOptOut: boolean("digest_opt_out").notNull().default(false),
+  apiKeyRevealedAt: timestamp("api_key_revealed_at"),  // null = key never shown yet
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

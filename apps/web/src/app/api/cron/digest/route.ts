@@ -133,9 +133,9 @@ function buildEmailHtml(params: {
 }
 
 export async function GET(request: NextRequest) {
-  // Optional: verify cron secret
+  // Always verify cron secret (SEC-007: required, not optional)
   const authHeader = request.headers.get("Authorization");
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

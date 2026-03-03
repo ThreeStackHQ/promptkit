@@ -14,6 +14,7 @@ export type Workspace = {
   callsThisMonth: number;
   callsResetAt: Date;
   digestOptOut: boolean;
+  apiKeyRevealedAt: Date | null;
   createdAt: Date;
 };
 
