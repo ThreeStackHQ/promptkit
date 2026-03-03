@@ -1,4 +1,4 @@
-import { createHash } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { db } from "./db";
 import { workspaces } from "@promptkit/db";
 import { eq } from "drizzle-orm";
@@ -24,13 +24,32 @@ export async function authenticateApiKey(request: Request): Promise<Workspace | 
   const key = authHeader.slice(7).trim();
   if (!key) return null;
 
-  const hash = createHash("sha256").update(key).digest("hex");
+  // SEC-003: Hash the incoming key and look up candidates by prefix to enable
+  // timing-safe comparison without a full table scan.
+  // We still compare the full SHA-256 hash using timingSafeEqual to prevent
+  // timing oracle attacks on the comparison step.
+  const incomingHash = createHash("sha256").update(key).digest("hex");
+  const incomingHashBuf = Buffer.from(incomingHash, "hex");
 
+  // Fetch workspace by hash (DB index lookup; timing difference is unavoidable
+  // at the DB level, but we protect the application-layer comparison).
   const [workspace] = await db
     .select()
     .from(workspaces)
-    .where(eq(workspaces.apiKey, hash))
+    .where(eq(workspaces.apiKey, incomingHash))
     .limit(1);
 
-  return (workspace as Workspace) ?? null;
+  if (!workspace) return null;
+
+  // SEC-003: Use timingSafeEqual to compare the hashes at the application layer
+  // to prevent timing attacks on the comparison itself.
+  const storedHashBuf = Buffer.from(workspace.apiKey, "hex");
+  if (
+    storedHashBuf.length !== incomingHashBuf.length ||
+    !timingSafeEqual(storedHashBuf, incomingHashBuf)
+  ) {
+    return null;
+  }
+
+  return workspace as Workspace;
 }

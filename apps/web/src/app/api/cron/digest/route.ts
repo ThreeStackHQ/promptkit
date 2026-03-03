@@ -5,6 +5,16 @@ import { and, eq, gte, count, desc, sql } from "drizzle-orm";
 import { Resend } from "resend";
 import { createHmac } from "crypto";
 
+// SEC-001: Escape HTML special chars to prevent XSS in email templates
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
+}
+
 let _resend: Resend | null = null;
 function getResend(): Resend {
   if (!_resend) _resend = new Resend(process.env.RESEND_API_KEY ?? "re_placeholder");
@@ -32,11 +42,14 @@ function buildEmailHtml(params: {
 }): string {
   const { workspaceName, topPrompts, totalTokens, totalCostMicro, errorSpikes, unsubUrl, baseUrl } = params;
 
+  // SEC-001: Escape all user-controlled values before inserting into HTML
+  const safeWorkspaceName = escapeHtml(workspaceName);
+
   const promptRows = topPrompts
     .map(
       (p) => `
       <tr>
-        <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;font-family:monospace">${p.slug}</td>
+        <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;font-family:monospace">${escapeHtml(p.slug)}</td>
         <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right">${p.callCount}</td>
         <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;color:${p.errorRate > 0.1 ? "#dc2626" : "#16a34a"}">${(p.errorRate * 100).toFixed(1)}%</td>
       </tr>`
@@ -48,7 +61,7 @@ function buildEmailHtml(params: {
       ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:12px;margin:16px 0">
           <strong style="color:#dc2626">⚠️ Error spikes detected:</strong>
           <ul style="margin:8px 0;padding-left:20px">
-            ${errorSpikes.map((s) => `<li style="color:#7f1d1d">${s}</li>`).join("")}
+            ${errorSpikes.map((s) => `<li style="color:#7f1d1d">${escapeHtml(s)}</li>`).join("")}
           </ul>
         </div>`
       : "";
@@ -62,7 +75,7 @@ function buildEmailHtml(params: {
     <!-- Header -->
     <div style="background:#4f46e5;padding:24px 32px">
       <h1 style="color:white;margin:0;font-size:24px">PromptKit Weekly Digest</h1>
-      <p style="color:#c7d2fe;margin:8px 0 0">${workspaceName}</p>
+      <p style="color:#c7d2fe;margin:8px 0 0">${safeWorkspaceName}</p>
     </div>
     
     <!-- Body -->
